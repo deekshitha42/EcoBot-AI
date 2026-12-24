@@ -1,0 +1,365 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Reusable Helpers ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'dhanyathapl129@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'plastic',
+        'paper',
+        'cardboard',
+        'food_waste',
+        'batteries',
+        'electronic_waste',
+        'glass',
+        'metal',
+        'clothes',
+        'medical_waste',
+        'hazardous_waste',
+        'unknown'
+      ];
+    }
+
+    function isValidBaseCategory(cat) {
+      return cat in [
+        'plastic',
+        'paper',
+        'cardboard',
+        'food_waste',
+        'batteries',
+        'electronic_waste',
+        'glass',
+        'metal',
+        'clothes',
+        'medical_waste',
+        'hazardous_waste'
+      ];
+    }
+
+    function isValidRecyclability(val) {
+      return val in [
+        'recyclable',
+        'compostable',
+        'special_disposal',
+        'reusable',
+        'non_recyclable',
+        'uncertain'
+      ];
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['en', 'kn', 'hi'];
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role', 'language', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'role', 'language', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.role in ['user', 'admin']
+        && isValidLanguage(data.language)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMember(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWasteScan(data) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'itemName', 'material', 'category',
+          'confidence', 'confidencePercent', 'isUnclear', 'uncertaintyNote',
+          'recyclability', 'recyclabilityLabel', 'dustbinColor',
+          'segregationMethod', 'estimatedWeightKg', 'estimatedCo2SavedKg',
+          'language', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userName', 'itemName', 'material', 'category',
+          'confidence', 'confidencePercent', 'isUnclear', 'uncertaintyNote',
+          'recyclability', 'recyclabilityLabel', 'dustbinColor',
+          'segregationMethod', 'estimatedWeightKg', 'estimatedCo2SavedKg',
+          'language', 'createdAt'
+        ])
+        && data.userId is string && isValidId(data.userId)
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100
+        && data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 200
+        && data.material is string && data.material.size() <= 200
+        && isValidCategory(data.category)
+        && data.confidence in ['high', 'medium', 'low']
+        && data.confidencePercent is number && data.confidencePercent >= 0 && data.confidencePercent <= 100
+        && data.isUnclear is bool
+        && data.uncertaintyNote is string && data.uncertaintyNote.size() <= 600
+        && isValidRecyclability(data.recyclability)
+        && data.recyclabilityLabel is string && data.recyclabilityLabel.size() <= 120
+        && data.dustbinColor is string && data.dustbinColor.size() <= 120
+        && data.segregationMethod is string && data.segregationMethod.size() <= 500
+        && data.estimatedWeightKg is number && data.estimatedWeightKg >= 0 && data.estimatedWeightKg <= 50
+        && data.estimatedCo2SavedKg is number && data.estimatedCo2SavedKg >= 0 && data.estimatedCo2SavedKg <= 100
+        && isValidLanguage(data.language)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWasteReport(data) {
+      return data.keys().hasAll([
+          'userId', 'reporterName', 'locationText', 'wasteType',
+          'description', 'photoThumbnail', 'status', 'adminNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'reporterName', 'locationText', 'lat', 'lng',
+          'wasteType', 'description', 'photoThumbnail', 'status',
+          'adminNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && isValidId(data.userId)
+        && data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 100
+        && data.locationText is string && data.locationText.size() >= 3 && data.locationText.size() <= 300
+        && (!('lat' in data) || (data.lat is number && data.lat >= -90 && data.lat <= 90))
+        && (!('lng' in data) || (data.lng is number && data.lng >= -180 && data.lng <= 180))
+        && isValidCategory(data.wasteType)
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 1200
+        && data.photoThumbnail is string && data.photoThumbnail.size() <= 180000
+        && (data.photoThumbnail == '' || data.photoThumbnail.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        && data.status in ['pending', 'reviewing', 'resolved', 'rejected']
+        && data.adminNotes is string && data.adminNotes.size() <= 600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecyclingCentre(data) {
+      return data.keys().hasAll([
+          'name', 'address', 'city', 'lat', 'lng', 'acceptedWasteTypes',
+          'phone', 'hours', 'directionsUrl', 'verificationStatus', 'notes',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'address', 'city', 'lat', 'lng', 'acceptedWasteTypes',
+          'phone', 'hours', 'directionsUrl', 'verificationStatus', 'notes',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 200
+        && data.address is string && data.address.size() >= 4 && data.address.size() <= 350
+        && data.city is string && data.city.size() <= 100
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.acceptedWasteTypes is list
+        && data.acceptedWasteTypes.size() >= 1
+        && data.acceptedWasteTypes.size() <= 12
+        && data.acceptedWasteTypes[0] is string
+        && data.acceptedWasteTypes.hasOnly([
+          'plastic', 'paper', 'cardboard', 'food_waste', 'batteries',
+          'electronic_waste', 'glass', 'metal', 'clothes', 'medical_waste', 'hazardous_waste'
+        ])
+        && data.phone is string && data.phone.size() <= 80
+        && data.hours is string && data.hours.size() <= 150
+        && data.directionsUrl is string && data.directionsUrl.size() <= 400
+        && (data.directionsUrl == '' || data.directionsUrl.matches('^https?://.*'))
+        && data.verificationStatus in ['verified', 'sample']
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdBy is string && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDisposalGuide(data, categoryId) {
+      return data.keys().hasAll([
+          'category', 'title', 'binType', 'binColor', 'recyclable',
+          'instructions', 'reuseIdeas', 'compostingTips', 'safetyPrecautions',
+          'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'category', 'title', 'binType', 'binColor', 'recyclable',
+          'instructions', 'reuseIdeas', 'compostingTips', 'safetyPrecautions',
+          'updatedBy', 'updatedAt'
+        ])
+        && isValidBaseCategory(data.category)
+        && data.category == categoryId
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.binType is string && data.binType.size() >= 2 && data.binType.size() <= 120
+        && data.binColor is string && data.binColor.size() >= 2 && data.binColor.size() <= 100
+        && isValidRecyclability(data.recyclable)
+        && data.instructions is list && data.instructions.size() >= 1 && data.instructions.size() <= 12 && data.instructions[0] is string
+        && data.reuseIdeas is list && data.reuseIdeas.size() <= 10 && (data.reuseIdeas.size() == 0 || data.reuseIdeas[0] is string)
+        && data.compostingTips is string && data.compostingTips.size() <= 600
+        && data.safetyPrecautions is list && data.safetyPrecautions.size() <= 10 && (data.safetyPrecautions.size() == 0 || data.safetyPrecautions[0] is string)
+        && data.updatedBy is string && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['userId', 'role', 'content', 'language', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'role', 'content', 'language', 'createdAt'])
+        && data.userId is string && isValidId(data.userId)
+        && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 4000
+        && isValidLanguage(data.language)
+        && data.createdAt is timestamp;
+    }
+
+    // ---- Collection Rules ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && (incoming().role == 'user' || isBootstrappedAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'language', 'updatedAt']))
+          || (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'language', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminMember(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /waste_scans/{scanId} {
+      allow get: if isValidId(scanId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(scanId)
+        && isValidWasteScan(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(scanId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /waste_reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidWasteReport(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().adminNotes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidWasteReport(incoming())
+        && isAdmin()
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']);
+      allow delete: if isValidId(reportId) && isSignedIn() && (
+        isAdmin() || (existing().userId == request.auth.uid && existing().status == 'pending')
+      );
+    }
+
+    match /recycling_centres/{centreId} {
+      allow get: if isValidId(centreId);
+      allow list: if true;
+      allow create: if isValidId(centreId)
+        && isAdmin()
+        && isValidRecyclingCentre(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(centreId)
+        && isAdmin()
+        && isValidRecyclingCentre(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'address', 'city', 'lat', 'lng', 'acceptedWasteTypes',
+          'phone', 'hours', 'directionsUrl', 'verificationStatus', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(centreId) && isAdmin();
+    }
+
+    match /disposal_guides/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create, update: if isValidId(categoryId)
+        && isAdmin()
+        && isValidDisposalGuide(incoming(), categoryId)
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /chat_messages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(messageId)
+        && isValidChatMessage(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(messageId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "EcoBot AI – Smart Waste Management Assistant",
+  "description": "Identify waste items with AI image recognition, get safe disposal and composting guidance, find nearby recycling centres, report illegal dumping, and track environmental impact.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

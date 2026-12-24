@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", "Noto Sans Kannada", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Kannada", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #F6F8F5;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #EDF2EC;
+  --color-line: #DCE4D9;
+  --color-ink: #132217;
+  --color-ink-muted: #4B5D50;
+  --color-eco: #1B6B46;
+  --color-eco-dark: #145336;
+  --color-eco-soft: #E8F2EC;
+  --color-eco-leaf: #2E8B57;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle settling fade for page and modal transitions (compositor-only) */
+@keyframes settleIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-settle {
+  animation: settleIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-settle {
+    animation: none;
+  }
+}
+
+/* Leaflet map container clean overrides */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background-color: #EDF2EC;
+  z-index: 1;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  box-shadow: 0 10px 25px -10px rgba(19, 34, 23, 0.18);
+  border: 1px solid #DCE4D9;
+  color: #132217;
+}
+
+.leaflet-popup-tip {
+  background: #FFFFFF;
+}

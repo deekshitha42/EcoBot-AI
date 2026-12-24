@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolated to the account owner and admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 180 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "language": { "type": "string", "enum": ["en", "kn", "hi"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "role", "language", "createdAt", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Trusted admin role membership document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "WasteScan": {
+      "title": "WasteScan",
+      "description": "Saved waste identification record for a signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "material": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "category": {
+          "type": "string",
+          "enum": ["plastic", "paper", "cardboard", "food_waste", "batteries", "electronic_waste", "glass", "metal", "clothes", "medical_waste", "hazardous_waste", "unknown"]
+        },
+        "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+        "confidencePercent": { "type": "number" },
+        "isUnclear": { "type": "boolean" },
+        "uncertaintyNote": { "type": "string", "maxLength": 600 },
+        "recyclability": {
+          "type": "string",
+          "enum": ["recyclable", "compostable", "special_disposal", "reusable", "non_recyclable", "uncertain"]
+        },
+        "recyclabilityLabel": { "type": "string", "maxLength": 120 },
+        "dustbinColor": { "type": "string", "maxLength": 120 },
+        "segregationMethod": { "type": "string", "maxLength": 500 },
+        "estimatedWeightKg": { "type": "number" },
+        "estimatedCo2SavedKg": { "type": "number" },
+        "language": { "type": "string", "enum": ["en", "kn", "hi"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "itemName", "material", "category", "confidence", "confidencePercent", "isUnclear", "uncertaintyNote", "recyclability", "recyclabilityLabel", "dustbinColor", "segregationMethod", "estimatedWeightKg", "estimatedCo2SavedKg", "language", "createdAt"]
+    },
+    "WasteReport": {
+      "title": "WasteReport",
+      "description": "Illegal dumping report submitted by a verified user and reviewed by admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "locationText": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "wasteType": {
+          "type": "string",
+          "enum": ["plastic", "paper", "cardboard", "food_waste", "batteries", "electronic_waste", "glass", "metal", "clothes", "medical_waste", "hazardous_waste", "unknown"]
+        },
+        "description": { "type": "string", "minLength": 10, "maxLength": 1200 },
+        "photoThumbnail": { "type": "string", "maxLength": 180000 },
+        "status": { "type": "string", "enum": ["pending", "reviewing", "resolved", "rejected"] },
+        "adminNotes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "reporterName", "locationText", "wasteType", "description", "photoThumbnail", "status", "adminNotes", "createdAt", "updatedAt"]
+    },
+    "RecyclingCentre": {
+      "title": "RecyclingCentre",
+      "description": "Publicly readable recycling centre managed by admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "address": { "type": "string", "minLength": 4, "maxLength": 350 },
+        "city": { "type": "string", "maxLength": 100 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "acceptedWasteTypes": { "type": "array" },
+        "phone": { "type": "string", "maxLength": 80 },
+        "hours": { "type": "string", "maxLength": 150 },
+        "directionsUrl": { "type": "string", "maxLength": 400 },
+        "verificationStatus": { "type": "string", "enum": ["verified", "sample"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "address", "city", "lat", "lng", "acceptedWasteTypes", "phone", "hours", "directionsUrl", "verificationStatus", "notes", "createdBy", "createdAt", "updatedAt"]
+    },
+    "DisposalGuide": {
+      "title": "DisposalGuide",
+      "description": "Admin-managed waste category disposal guide override.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["plastic", "paper", "cardboard", "food_waste", "batteries", "electronic_waste", "glass", "metal", "clothes", "medical_waste", "hazardous_waste"]
+        },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "binType": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "binColor": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "recyclable": {
+          "type": "string",
+          "enum": ["recyclable", "compostable", "special_disposal", "reusable", "non_recyclable", "uncertain"]
+        },
+        "instructions": { "type": "array" },
+        "reuseIdeas": { "type": "array" },
+        "compostingTips": { "type": "string", "maxLength": 600 },
+        "safetyPrecautions": { "type": "array" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "title", "binType", "binColor", "recyclable", "instructions", "reuseIdeas", "compostingTips", "safetyPrecautions", "updatedBy", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Saved EcoBot AI chatbot turn owned by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "language": { "type": "string", "enum": ["en", "kn", "hi"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "content", "language", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "User profile containing PII; accessible strictly to owner and admins."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "AdminMember" },
+      "description": "Trusted admin role registry."
+    },
+    "/waste_scans/{scanId}": {
+      "schema": { "$ref": "WasteScan" },
+      "description": "Waste identification history records scoped to owner and admins."
+    },
+    "/waste_reports/{reportId}": {
+      "schema": { "$ref": "WasteReport" },
+      "description": "Illegal dumping reports submitted by users and reviewed by admins."
+    },
+    "/recycling_centres/{centreId}": {
+      "schema": { "$ref": "RecyclingCentre" },
+      "description": "Publicly readable recycling centre pins curated by admins."
+    },
+    "/disposal_guides/{categoryId}": {
+      "schema": { "$ref": "DisposalGuide" },
+      "description": "Publicly readable disposal guide overrides managed by admins."
+    },
+    "/chat_messages/{messageId}": {
+      "schema": { "$ref": "ChatMessage" },
+      "description": "Private chatbot conversation turns owned by a user."
+    }
+  }
+}
